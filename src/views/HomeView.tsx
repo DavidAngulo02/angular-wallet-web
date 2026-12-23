@@ -213,21 +213,41 @@ export function HomeView({
             </p>
           </div>
         </div>
-        <div className="text-right shrink-0">
-          <p className="text-sm font-bold text-[#f7f8ff] tabular-nums">
-            {formatMoney(s.kooxBalance, masked)}
-          </p>
-          <p className="text-[10px] text-[#a7b1d6]">
-            Mes: {formatMoneyCompact(monthStats.kooxSpend, masked)}
-          </p>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="text-right">
+            <p className="text-sm font-bold text-[#f7f8ff] tabular-nums">
+              {formatMoney(s.kooxBalance, masked)}
+            </p>
+            <p className="text-[10px] text-[#a7b1d6]">
+              Mes: {formatMoneyCompact(monthStats.kooxSpend, masked)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              wallet.addTransportTrip({
+                mode: 'KOOX_TRONCAL',
+                routeName: isFreeTransferActive ? 'Transbordo Ko\'ox' : 'Viaje rápido Ko\'ox',
+                amount: activeKooxFare(s),
+                isFreeTransfer: isFreeTransferActive,
+                isPreferential: s.kooxUsePreferential,
+                paymentMethod: 'KOOX',
+              })
+            }}
+            aria-label={isFreeTransferActive ? 'Registrar transbordo gratis Ko\'ox' : 'Registrar viaje Ko\'ox en 1 toque'}
+            className="px-2.5 py-2 rounded-xl bg-[#a87cff]/25 hover:bg-[#a87cff]/35 border border-[#a87cff]/40 text-[11px] font-bold text-[#f7f8ff] active:scale-95 transition shrink-0"
+          >
+            {isFreeTransferActive ? 'Gratis' : '+1'}
+          </button>
         </div>
       </GlassCard>
 
       {/* Unique Quick Actions (no duplicate icons!) */}
       <div className="grid grid-cols-4 gap-2">
         {[
+          { label: 'Gasto', Icon: ShoppingBasket, color: '#fb923c', fn: () => onOpenQuickEntry('GASTO') },
           { label: 'Ko\'ox', Icon: Bus, color: '#a87cff', fn: () => onOpenQuickEntry('VIAJE_KOOX') },
-          { label: 'Tienda', Icon: ShoppingBasket, color: '#fb923c', fn: () => onNavigate('GENERAL') },
           { label: 'Medicina', Icon: Pill, color: '#38bdf8', fn: () => onNavigate('MEDICINES') },
           { label: 'Ropa', Icon: Shirt, color: '#fde047', fn: () => onNavigate('LAUNDRY') },
         ].map((item) => (

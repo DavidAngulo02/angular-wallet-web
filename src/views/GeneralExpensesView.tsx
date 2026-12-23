@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Plus, ShoppingBasket } from 'lucide-react'
+import { Copy, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
 import type { WalletController } from '../hooks/useWallet'
 import type { GeneralCategory, GeneralExpense, PaymentMethod } from '../types/wallet'
 import { GENERAL_CATEGORIES, NON_KOOX_METHODS, PAYMENT_METHOD_LABELS } from '../core/config'
 import { formatDateTime, formatMoney, parseMoneyInput } from '../core/format'
 import { AnimatedBarBreakdown } from '../components/charts'
-import { ConfirmDeleteDialog, DeleteIconButton, EmptyState, GlassCard, ScreenHeader, SheetModal } from '../components/ui'
+import { EmptyState, GlassCard, ScreenHeader, SheetModal, SwipeableRow } from '../components/ui'
 
 export function GeneralExpensesView({
   wallet,
@@ -21,10 +21,23 @@ export function GeneralExpensesView({
   const [filterCat, setFilterCat] = useState<GeneralCategory | 'ALL'>('ALL')
   const [editing, setEditing] = useState<GeneralExpense | null>(null)
   const [eAmt, setEAmt] = useState('')
+  const [eCat, setECat] = useState<GeneralCategory>('TIENDITA')
   const [eMerchant, setEMerchant] = useState('')
   const [eNote, setENote] = useState('')
   const [eMethod, setEMethod] = useState<PaymentMethod>('EFECTIVO')
-  const [deleteId, setDeleteId] = useState<number | null>(null)
+
+  const duplicateExpense = (g: GeneralExpense) => {
+    wallet.addGeneralExpense({
+      timestamp: Date.now(),
+      category: g.category,
+      merchant: g.merchant,
+      amount: g.amount,
+      paymentMethod: g.paymentMethod,
+      note: g.note,
+      tags: g.tags,
+      receiptPath: '',
+    })
+  }
 
   const breakdown = useMemo(() => {
     const map = new Map<GeneralCategory, number>()
@@ -48,7 +61,7 @@ export function GeneralExpensesView({
     <div className="space-y-4 pb-28">
       <ScreenHeader
         title="Gastos generales"
-        subtitle="Tiendita, OXXO, Súper y Cenas"
+        subtitle="Desliza: ← eliminar · → duplicar"
         onBack={onBack}
         right={
           <button
@@ -99,34 +112,41 @@ export function GeneralExpensesView({
             const cat = GENERAL_CATEGORIES[g.category]
             const showSubtitle = g.merchant && g.merchant.toLowerCase() !== cat.label.toLowerCase()
             return (
-              <GlassCard key={g.id} className="py-3 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditing(g)
-                    setEAmt(String(g.amount))
-                    setEMerchant(g.merchant)
-                    setENote(g.note)
-                    setEMethod(g.paymentMethod)
-                  }}
-                  className="flex items-center gap-3 min-w-0 flex-1 text-left"
-                >
-                  <span className="w-2.5 h-8 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#f7f8ff] truncate">
-                      {showSubtitle ? g.merchant : cat.label}
-                    </p>
-                    <p className="text-[11px] text-[#a7b1d6] truncate">
-                      {formatDateTime(g.timestamp)} · {PAYMENT_METHOD_LABELS[g.paymentMethod]}
-                      {g.note ? ` · ${g.note}` : ''}
-                    </p>
-                  </div>
-                </button>
-                <span className="text-sm font-bold text-[#f7f8ff] tabular-nums shrink-0">
-                  {formatMoney(g.amount, masked)}
-                </span>
-                <DeleteIconButton onClick={() => setDeleteId(g.id)} />
-              </GlassCard>
+              <SwipeableRow
+                key={g.id}
+                onDelete={() => wallet.deleteGeneralExpense(g.id)}
+                onSecondaryAction={() => duplicateExpense(g)}
+                secondaryLabel="Repetir"
+              >
+                <GlassCard className="py-3 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditing(g)
+                      setEAmt(String(g.amount))
+                      setECat(g.category)
+                      setEMerchant(g.merchant)
+                      setENote(g.note)
+                      setEMethod(g.paymentMethod)
+                    }}
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                  >
+                    <span className="w-2.5 h-8 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#f7f8ff] truncate">
+                        {showSubtitle ? g.merchant : cat.label}
+                      </p>
+                      <p className="text-[11px] text-[#a7b1d6] truncate">
+                        {formatDateTime(g.timestamp)} · {PAYMENT_METHOD_LABELS[g.paymentMethod]}
+                        {g.note ? ` · ${g.note}` : ''}
+                      </p>
+                    </div>
+                  </button>
+                  <span className="text-sm font-bold text-[#f7f8ff] tabular-nums shrink-0 pr-1">
+                    {formatMoney(g.amount, masked)}
+                  </span>
+                </GlassCard>
+              </SwipeableRow>
             )
           })}
         </div>
@@ -135,6 +155,19 @@ export function GeneralExpensesView({
       <SheetModal open={Boolean(editing)} title="Editar gasto" onClose={() => setEditing(null)}>
         {editing && (
           <div className="space-y-3">
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(GENERAL_CATEGORIES) as GeneralCategory[]).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setECat(cat)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${eCat === cat ? 'text-[#040611] border-transparent' : 'bg-[#192249] text-[#a7b1d6] border-transparent'}`}
+                  style={eCat === cat ? { backgroundColor: GENERAL_CATEGORIES[cat].color } : undefined}
+                >
+                  {GENERAL_CATEGORIES[cat].label}
+                </button>
+              ))}
+            </div>
             <input type="text" inputMode="decimal" value={eAmt} onChange={(e) => setEAmt(e.target.value)} className="w-full rounded-2xl bg-[#0c1128] border border-white/15 px-3.5 py-2.5 text-sm text-white tabular-nums" />
             <input type="text" value={eMerchant} onChange={(e) => setEMerchant(e.target.value)} placeholder="Comercio" className="w-full rounded-2xl bg-[#0c1128] border border-white/15 px-3.5 py-2.5 text-sm text-white" />
             <input type="text" value={eNote} onChange={(e) => setENote(e.target.value)} placeholder="Nota" className="w-full rounded-2xl bg-[#0c1128] border border-white/15 px-3.5 py-2.5 text-sm text-white" />
@@ -155,6 +188,7 @@ export function GeneralExpensesView({
               onClick={() => {
                 wallet.updateGeneralExpense({
                   ...editing,
+                  category: eCat,
                   amount: Math.max(0.01, parseMoneyInput(eAmt) ?? editing.amount),
                   merchant: eMerchant.trim(),
                   note: eNote.trim(),
@@ -166,18 +200,40 @@ export function GeneralExpensesView({
             >
               Guardar cambios
             </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  duplicateExpense({
+                    ...editing,
+                    category: eCat,
+                    amount: Math.max(0.01, parseMoneyInput(eAmt) ?? editing.amount),
+                    merchant: eMerchant.trim(),
+                    note: eNote.trim(),
+                    paymentMethod: eMethod,
+                  })
+                  setEditing(null)
+                }}
+                className="flex-1 py-2.5 rounded-2xl bg-[#192249] text-xs font-semibold text-[#38bdf8] flex items-center justify-center gap-1.5"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Duplicar hoy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  wallet.deleteGeneralExpense(editing.id)
+                  setEditing(null)
+                }}
+                className="px-4 py-2.5 rounded-2xl bg-[#fb7185]/15 text-xs font-semibold text-[#fb7185] flex items-center justify-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Eliminar
+              </button>
+            </div>
           </div>
         )}
       </SheetModal>
-
-      <ConfirmDeleteDialog
-        open={deleteId !== null}
-        onCancel={() => setDeleteId(null)}
-        onConfirm={() => {
-          if (deleteId !== null) wallet.deleteGeneralExpense(deleteId)
-          setDeleteId(null)
-        }}
-      />
     </div>
   )
 }

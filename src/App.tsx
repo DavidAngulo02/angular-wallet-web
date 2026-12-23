@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { BellRing, ShieldCheck, Wallet } from 'lucide-react'
 import { useWallet } from './hooks/useWallet'
@@ -25,6 +25,13 @@ import { RoutinesView } from './views/RoutinesView'
 import { AnalyticsView } from './views/AnalyticsView'
 import { SearchView } from './views/SearchView'
 import { SettingsView } from './views/SettingsView'
+
+const ACTION_PARAM_MAP: Record<string, QuickEntryMode> = {
+  gasto: 'GASTO',
+  koox: 'VIAJE_KOOX',
+  recarga: 'RECARGA_KOOX',
+  ingreso: 'INGRESO',
+}
 
 export function App() {
   const wallet = useWallet()
@@ -64,6 +71,24 @@ export function App() {
     setQuickMode(mode)
     setQuickOpen(true)
   }, [])
+
+  const canHandleShortcut =
+    wallet.unlocked &&
+    wallet.data.settings.onboardingCompleted &&
+    (!isSupabaseConfigured || wallet.localOnlyMode || wallet.syncStatus.vaultUnlocked)
+
+  useEffect(() => {
+    if (!canHandleShortcut) return
+    const params = new URLSearchParams(window.location.search)
+    const raw = params.get('action')?.toLowerCase() ?? ''
+    const mode = ACTION_PARAM_MAP[raw]
+    if (!mode) return
+    openQuick(mode)
+    params.delete('action')
+    const query = params.toString()
+    const cleanUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+    window.history.replaceState(null, '', cleanUrl)
+  }, [canHandleShortcut, openQuick])
 
   const duePayments = useMemo(
     () => getDueScheduledPayments(wallet.data.scheduledPayments, wallet.nowMs),

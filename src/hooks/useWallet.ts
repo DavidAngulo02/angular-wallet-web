@@ -192,9 +192,9 @@ export function useWallet() {
           id: `${Date.now()}`,
           message: undoMessage,
           snapshot: prev,
-          expiresAt: Date.now() + 5000,
+          expiresAt: Date.now() + 7000,
         })
-        undoTimerRef.current = window.setTimeout(() => setUndo(null), 5000)
+        undoTimerRef.current = window.setTimeout(() => setUndo(null), 7000)
       }
       return next
     },
@@ -761,10 +761,9 @@ export function useWallet() {
         ...d,
         generalExpenses: [{ ...input, id: nextId(d.generalExpenses) }, ...d.generalExpenses],
         settings: applyBalanceDelta(d.settings, input.paymentMethod, -input.amount),
-      }))
-      showToast('Gasto guardado')
+      }), 'Gasto guardado')
     },
-    [commit, showToast]
+    [commit]
   )
 
   const updateGeneralExpense = useCallback(
@@ -779,10 +778,9 @@ export function useWallet() {
           generalExpenses: d.generalExpenses.map((g) => (g.id === updated.id ? updated : g)),
           settings,
         }
-      })
-      showToast('Gasto actualizado')
+      }, 'Gasto actualizado')
     },
-    [commit, showToast]
+    [commit]
   )
 
   const deleteGeneralExpense = useCallback(
@@ -808,10 +806,9 @@ export function useWallet() {
         ...d,
         incomes: [{ ...input, id: nextId(d.incomes) }, ...d.incomes],
         settings: applyBalanceDelta(d.settings, input.paymentMethod, input.amount),
-      }))
-      showToast('Ingreso registrado')
+      }), 'Ingreso registrado')
     },
-    [commit, showToast]
+    [commit]
   )
 
   const deleteIncome = useCallback(
@@ -874,10 +871,9 @@ export function useWallet() {
             kooxLastPaidRideMs: isKooxPaid ? Math.max(settings.kooxLastPaidRideMs, ts) : settings.kooxLastPaidRideMs,
           },
         }
-      })
-      showToast(input.isFreeTransfer ? 'Transbordo gratis registrado' : 'Viaje registrado')
+      }, input.isFreeTransfer ? 'Transbordo gratis registrado' : 'Viaje registrado')
     },
-    [commit, showToast]
+    [commit]
   )
 
   const addKooxRecharge = useCallback(
@@ -911,10 +907,9 @@ export function useWallet() {
           balanceAfter: settings.kooxBalance,
         }
         return { ...d, trips: [trip, ...d.trips], settings }
-      })
-      showToast("Recarga Ko'ox aplicada")
+      }, "Recarga Ko'ox aplicada")
     },
-    [commit, showToast]
+    [commit]
   )
 
   const updateTransportTrip = useCallback(
@@ -935,10 +930,9 @@ export function useWallet() {
           trips,
           settings: { ...settings, kooxLastPaidRideMs: recomputeLastKooxRideMs(trips) },
         }
-      })
-      showToast('Viaje actualizado')
+      }, 'Viaje actualizado')
     },
-    [commit, showToast]
+    [commit]
   )
 
   const deleteTransportTrip = useCallback(

@@ -5,7 +5,7 @@ import type { PaymentMethod, TransportTrip } from '../types/wallet'
 import { PAYMENT_METHOD_LABELS, TRANSPORT_MODES } from '../core/config'
 import { activeKooxFare, formatDateTime, formatMoney, parseMoneyInput } from '../core/format'
 import { AnimatedBarBreakdown } from '../components/charts'
-import { ConfirmDeleteDialog, DeleteIconButton, GlassCard, ScreenHeader, SheetModal } from '../components/ui'
+import { ConfirmDeleteDialog, GlassCard, ScreenHeader, SheetModal, SwipeableRow } from '../components/ui'
 
 export function TransportView({
   wallet,
@@ -163,35 +163,58 @@ export function TransportView({
       {/* History */}
       <div className="space-y-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[#a7b1d6] px-1">
-          Historial ({data.trips.length})
+          Historial ({data.trips.length}) · ← eliminar · → repetir
         </h3>
         {data.trips.map((t) => (
-          <GlassCard
+          <SwipeableRow
             key={t.id}
-            className="py-3 flex items-center justify-between gap-2"
+            onDelete={() => wallet.deleteTransportTrip(t.id)}
+            secondaryLabel="Repetir"
+            onSecondaryAction={() => {
+              if (t.type === 'RECHARGE') {
+                wallet.addKooxRecharge({
+                  amount: t.amount,
+                  place: t.rechargePlace || 'Recarga',
+                  fundFrom: t.paymentMethod,
+                  note: t.note,
+                })
+              } else {
+                wallet.addTransportTrip({
+                  mode: t.mode,
+                  routeId: t.routeId,
+                  routeName: t.routeName,
+                  amount: t.amount,
+                  isFreeTransfer: t.isFreeTransfer,
+                  isPreferential: t.isPreferential,
+                  paymentMethod: t.paymentMethod,
+                  note: t.note,
+                })
+              }
+            }}
           >
-            <button
-              type="button"
-              onClick={() => {
-                setEditTrip(t)
-                setEditAmt(String(t.amount))
-                setEditNote(t.note)
-              }}
-              className="flex items-center gap-3 min-w-0 flex-1 text-left"
-            >
-              <Ticket className="w-4 h-4 shrink-0" style={{ color: TRANSPORT_MODES[t.mode].color }} />
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-[#f7f8ff] truncate">{t.routeName}</p>
-                <p className="text-[11px] text-[#a7b1d6] truncate">
-                  {formatDateTime(t.timestamp)} · {t.isFreeTransfer ? 'Transbordo gratis' : t.type === 'RECHARGE' ? t.rechargePlace : PAYMENT_METHOD_LABELS[t.paymentMethod]}
-                </p>
-              </div>
-            </button>
-            <span className={`text-sm font-semibold tabular-nums shrink-0 ${t.type === 'RECHARGE' ? 'text-[#4ade80]' : 'text-[#f7f8ff]'}`}>
-              {t.type === 'RECHARGE' ? '+' : '-'}{formatMoney(t.amount, masked)}
-            </span>
-            <DeleteIconButton onClick={() => setDeleteTarget(t.id)} />
-          </GlassCard>
+            <GlassCard className="py-3 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditTrip(t)
+                  setEditAmt(String(t.amount))
+                  setEditNote(t.note)
+                }}
+                className="flex items-center gap-3 min-w-0 flex-1 text-left"
+              >
+                <Ticket className="w-4 h-4 shrink-0" style={{ color: TRANSPORT_MODES[t.mode].color }} />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[#f7f8ff] truncate">{t.routeName}</p>
+                  <p className="text-[11px] text-[#a7b1d6] truncate">
+                    {formatDateTime(t.timestamp)} · {t.isFreeTransfer ? 'Transbordo gratis' : t.type === 'RECHARGE' ? t.rechargePlace : PAYMENT_METHOD_LABELS[t.paymentMethod]}
+                  </p>
+                </div>
+              </button>
+              <span className={`text-sm font-semibold tabular-nums shrink-0 pr-1 ${t.type === 'RECHARGE' ? 'text-[#4ade80]' : 'text-[#f7f8ff]'}`}>
+                {t.type === 'RECHARGE' ? '+' : '-'}{formatMoney(t.amount, masked)}
+              </span>
+            </GlassCard>
+          </SwipeableRow>
         ))}
       </div>
 

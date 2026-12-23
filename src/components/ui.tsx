@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BarChart3,
   Camera,
+  Copy,
   Delete,
   Home,
   LayoutGrid,
@@ -434,6 +435,71 @@ export function ReceiptPicker({
   )
 }
 
+export function SwipeableRow({
+  children,
+  onDelete,
+  onSecondaryAction,
+  secondaryLabel = 'Duplicar',
+  deleteLabel = 'Eliminar',
+  className = '',
+}: {
+  children: ReactNode
+  onDelete: () => void
+  onSecondaryAction?: () => void
+  secondaryLabel?: string
+  deleteLabel?: string
+  className?: string
+}) {
+  const threshold = 76
+  return (
+    <div className={`relative overflow-hidden rounded-3xl ${className}`}>
+      {/* Background actions revealed on horizontal swipe */}
+      <div className="absolute inset-0 flex items-center justify-between px-5 pointer-events-none select-none">
+        <div
+          className={`flex items-center gap-1.5 text-xs font-bold text-[#38bdf8] transition-opacity ${
+            onSecondaryAction ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <Copy className="w-4 h-4" />
+          <span>{secondaryLabel}</span>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs font-bold text-[#fb7185] ml-auto">
+          <span>{deleteLabel}</span>
+          <Trash2 className="w-4 h-4" />
+        </div>
+      </div>
+
+      {/* Subtle tinted track backdrop */}
+      <div
+        className={`absolute inset-0 -z-10 ${
+          onSecondaryAction
+            ? 'bg-gradient-to-r from-[#38bdf8]/20 via-[#10152f] to-[#fb7185]/25'
+            : 'bg-[#fb7185]/20'
+        }`}
+      />
+
+      <motion.div
+        drag="x"
+        dragDirectionLock
+        dragSnapToOrigin
+        dragElastic={{ left: 0.35, right: onSecondaryAction ? 0.35 : 0.08 }}
+        dragConstraints={{ left: -120, right: onSecondaryAction ? 120 : 0 }}
+        onDragEnd={(_, info) => {
+          if (info.offset.x <= -threshold) {
+            onDelete()
+          } else if (onSecondaryAction && info.offset.x >= threshold) {
+            onSecondaryAction()
+          }
+        }}
+        whileDrag={{ cursor: 'grabbing' }}
+        className="relative touch-pan-y"
+      >
+        {children}
+      </motion.div>
+    </div>
+  )
+}
+
 export function UndoToast({
   undo,
   toast,
@@ -454,22 +520,29 @@ export function UndoToast({
             initial={{ opacity: 0, y: 14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
-            className="pointer-events-auto w-full rounded-2xl bg-[#151c3d] border border-white/20 px-4 py-2.5 shadow-2xl flex items-center justify-between gap-3"
+            className="pointer-events-auto relative overflow-hidden w-full rounded-2xl bg-[#151c3d] border border-white/20 px-4 py-2.5 shadow-2xl flex items-center justify-between gap-3"
           >
             <span className="text-xs text-[#f7f8ff] truncate">{undo.message}</span>
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={onUndo}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#5362ff] text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#5362ff] text-xs font-semibold text-white active:scale-95 transition"
               >
                 <Undo2 className="w-3.5 h-3.5" />
                 Deshacer
               </button>
-              <button type="button" onClick={onDismiss} className="text-[#a7b1d6]" aria-label="Cerrar">
+              <button type="button" onClick={onDismiss} className="text-[#a7b1d6] hover:text-white" aria-label="Cerrar">
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
+            <motion.div
+              initial={{ scaleX: 1 }}
+              animate={{ scaleX: 0 }}
+              transition={{ duration: Math.max(0.2, (undo.expiresAt - Date.now()) / 1000), ease: 'linear' }}
+              style={{ transformOrigin: 'left' }}
+              className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#7281ff] to-[#38bdf8]"
+            />
           </motion.div>
         )}
       </AnimatePresence>
