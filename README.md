@@ -1,62 +1,249 @@
-# Angular Wallet Personal — Web & PWA (Vercel + Supabase E2EE)
+<div align="center">
 
-Versión web instalable (**PWA**) de **Angular Wallet Personal**, diseñada para **Android, iPhone y escritorio** con estética dark obsidian + azul eléctrico y sincronización opcional **Zero-Knowledge E2EE** sobre **Supabase Free Tier** y **Vercel Free Tier**.
+<img src="./docs/banner.svg" alt="Angular Wallet Personal — Finanzas personales, Ko'ox, medicinas y lavandería Zero-Knowledge E2EE" width="100%" />
 
-> **Nota:** Mantiene intactos el proyecto Android nativo (`AngularWalletPersonal`) y el proyecto de calendario (`subvault`). Permite importar y exportar directamente el respaldo `.json` del APK Android.
+<br />
 
-## Funciones incluidas
+<p>
+  <strong>Controla tus saldos de Tarjeta, Efectivo y Tarjeta Ko'ox por separado, tus gastos diarios, medicinas, lavandería por montones y recordatorios de pago — instalable como app (PWA) con cifrado real de extremo a extremo (Zero-Knowledge).</strong>
+</p>
 
-- **3 saldos independientes:** Tarjeta, Efectivo y **Tarjeta Ko'ox** (aparte, con ventana de transbordo gratis de 90 min).
-- **Gastos generales:** Tiendita, OXXO, Súper y Cenas (edición, eliminación con confirmación y Deshacer 5 s).
-- **Ko'ox y transporte:** Registro de viaje normal, transbordo gratis, recarga, rutas de Campeche y aviso de saldo bajo.
-- **Medicinas y farmacias:** Catálogo, histórico de precios con gráfica lineal y comparativa *Más económica / Más cara*.
-- **Lavandería:** Montones personalizables, prendas predeterminadas y personalizadas, *Repetir última orden*, estado (*Enviada / Lista / Recogida*), conteo de piezas devueltas y gasto mensual por montón.
-- **Gastos fijos:** Pagos mensuales fijos o variables con reembolso automático al eliminar.
-- **Transferencias y préstamos:** Contactos, abonos parciales y toggle opcional para afectar saldo.
-- **Metas de ahorro:** Progreso animado, plan mensual y abonos/retiros con toggle opcional de saldo.
-- **Precios de canasta:** Seguimiento de productos básicos y comparativa entre tiendas.
-- **Rutinas rápidas (1 toque):** Atajos para gastos frecuentes, Ko'ox y lavandería.
-- **Arqueo de efectivo:** Conteo por denominaciones MXN, diferencia y ajuste directo a Efectivo.
-- **Recordatorios de pago:** Banner persistente dentro de la app, exportación **`.ics` con alarmas `VALARM`**, soporte de **Notification API / Service Worker** y hook `push` listo para Web Push VAPID.
-- **Análisis y calendario heatmap:** Gráficas animadas (línea, dona, barras), filtro `7D / 30D / Mes / Año / Todo`, separación *Tarjeta + Efectivo* vs *Ko'ox aparte*, CSV y reporte imprimible/PDF.
-- **Búsqueda global:** Por texto, módulo, rango de fechas, montos, método de pago, persona/montón y ordenamiento.
-- **Fotos de tickets:** Compresión automática en el navegador (`max 1024px` JPEG) guardadas en **IndexedDB** y subida cifrada opcional a Supabase Storage (`encrypted_receipts`).
-- **Seguridad dual:**
-  - **Modo local instantáneo** + PIN opcional con **PBKDF2-SHA256** (bloqueo 30 s tras 5 intentos fallidos).
-  - **Nube Supabase Zero-Knowledge E2EE** (`PBKDF2 600,000 iter.` + `AES-256-GCM` + `wrapped_dek` + Recovery Key de 24 caracteres + RLS).
-- **Respaldo APK `.json`:** Importa y exporta el mismo formato exacto de las 22 tablas de la app Android (`schema_version: 4`).
+<p>
+  <img src="https://img.shields.io/badge/Autor-David_Angulo-5362FF?style=flat-square&logo=github&logoColor=white" alt="Autor David Angulo" />
+  <img src="https://img.shields.io/badge/Version-1.0.0-7281FF?style=flat-square" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0A0B0E" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/Framer_Motion-12-A87CFF?style=flat-square&logo=framer&logoColor=white" alt="Framer Motion" />
+  <img src="https://img.shields.io/badge/E2EE-AES--256--GCM-4ADE80?style=flat-square&logo=letsencrypt&logoColor=052E16" alt="E2EE AES-256-GCM" />
+  <img src="https://img.shields.io/badge/Supabase-Free_Tier-3ECF8E?style=flat-square&logo=supabase&logoColor=052E16" alt="Supabase" />
+  <img src="https://img.shields.io/badge/Vercel-Live-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
+  <img src="https://img.shields.io/badge/PWA-iOS_%26_Android-8B5CF6?style=flat-square" alt="PWA Ready" />
+</p>
+
+<p>
+  <a href="https://angular-wallet-personal.vercel.app"><strong>App en vivo</strong></a> ·
+  <a href="#vista-previa"><strong>Capturas</strong></a> ·
+  <a href="#módulos-incluidos"><strong>Módulos</strong></a> ·
+  <a href="#arquitectura-zero-knowledge-e2ee"><strong>Seguridad E2EE</strong></a> ·
+  <a href="#estructura-del-proyecto"><strong>Arquitectura</strong></a> ·
+  <a href="#despliegue-gratis-supabase--vercel"><strong>Despliegue</strong></a>
+</p>
+
+</div>
+
+---
+
+## Por qué la construí
+
+Nació para llevar las finanzas reales del día a día en un solo lugar —**transporte Ko'ox de Campeche** con transbordo gratis de 90 minutos, **medicinas** con histórico por farmacia, **gastos generales**, **lavandería por montones** y **recordatorios de pago**— tan rápida y clara en **Android, iPhone y PC** como una app nativa, pero con **privacidad real**: sin que el servidor ni la base de datos vean jamás montos, nombres ni tickets en texto plano.
+
+> **Compatible al 100% con el APK Android:** importa y exporta el mismo respaldo `.json` de las 22 tablas (`schema_version: 4`).
+
+---
+
+## Vista previa
+
+> Diseñada **dark-first (Obsidian Navy + Electric Blue)** e instalable como app (**PWA**) en **Android** y **iPhone**.
+
+<div align="center">
+
+### Versión Web / PWA en producción
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/web-nuevo-gasto.png" alt="Nuevo gasto en la versión Web PWA" width="240" /><br />
+      <sub><b>Nuevo gasto (Web/PWA)</b><br />Teclado numérico, intérprete en español y tickets</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/web-ajustes.png" alt="Ajustes, nube Supabase E2EE y respaldos APK" width="380" /><br />
+      <sub><b>Ajustes, Nube E2EE y Respaldos</b><br />Supabase Zero-Knowledge, PIN PBKDF2 e importador APK</sub>
+    </td>
+  </tr>
+</table>
+
+### Diseño y módulos principales
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="./docs/screenshots/home-saldos.png" alt="Inicio con 3 saldos independientes" width="215" /><br />
+      <sub><b>Inicio y 3 saldos</b><br />Tarjeta + Efectivo y Ko'ox aparte</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./docs/screenshots/koox-transporte.png" alt="Módulo Tarjeta Ko'ox Campeche" width="215" /><br />
+      <sub><b>Tarjeta Ko'ox (aparte)</b><br />Tarifa $12, recargas y rutas</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./docs/screenshots/lavanderia-orden.png" alt="Nueva orden de lavandería por montones" width="215" /><br />
+      <sub><b>Lavandería por montones</b><br />Prendas personalizadas y conteo</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3">
+      <table>
+        <tr>
+          <td align="center" width="50%">
+            <img src="./docs/screenshots/modulos-hub.png" alt="Hub de módulos" width="215" /><br />
+            <sub><b>Hub de módulos</b><br />Acceso rápido a los 12 apartados</sub>
+          </td>
+          <td align="center" width="50%">
+            <img src="./docs/screenshots/analisis-graficas.png" alt="Análisis y gráficas animadas" width="215" /><br />
+            <sub><b>Análisis y gráficas</b><br />Cartera separada de Ko'ox</sub>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+</div>
+
+---
+
+## Módulos incluidos
+
+| Módulo | Lo que resuelve |
+|---|---|
+| **Inicio y 3 saldos independientes** | **Tarjeta + Efectivo** en el balance principal y **Tarjeta Ko'ox aparte**, checklist *Primeros pasos*, presupuesto con sugerido diario y alertas activas |
+| **Nuevo gasto / ingreso rápido** | Teclado numérico dedicado, selector de método, intérprete de frases en español (`"80 pesos oxxo"`, `"transbordo koox"`), tickets comprimidos y **Deshacer 5 s** |
+| **Ko'ox y transporte (Campeche)** | Rutas locales, tarifa general/preferencial, **transbordo gratis de 90 min con contador en vivo**, recargas y aviso de saldo bajo |
+| **Gastos generales** | Tiendita, OXXO, Súper y Cenas con filtro por categoría, edición rápida y confirmación al borrar |
+| **Medicinas y farmacias** | Catálogo con ciclo de recompra, **gráfica histórica de precio** y comparativa *Más económica / Más cara* por farmacia |
+| **Lavandería por montones** | Montones personalizables, prendas predeterminadas y personalizadas, *Repetir última orden*, estado (*Enviada / Lista / Recogida*), piezas devueltas y gasto mensual por montón |
+| **Gastos fijos** | Pagos mensuales fijos o variables con alerta de vencimiento y reembolso automático al eliminar |
+| **Transferencias y préstamos** | Contactos con avatar/iniciales, apoyos, préstamos dados/recibidos, gastos compartidos y abonos con sincronización opcional de saldo |
+| **Metas de ahorro** | Progreso visual animado, plan mensual y abonos/retiros con sincronización opcional de saldo |
+| **Precios de canasta** | Histórico y gráfica de productos básicos para detectar si suben o bajan entre tiendas |
+| **Recordatorios de pago** | **Banner persistente en la app**, exportación **`.ics` con alarmas `VALARM`**, Notification API / Service Worker y hook `push` |
+| **Arqueo de efectivo** | Conteo físico por billetes y monedas MXN, diferencia automática y ajuste al saldo de Efectivo |
+| **Rutinas 1 toque** | Atajos configurables para gastos frecuentes y viajes Ko'ox |
+| **Análisis, Heatmap y Búsqueda** | Gráficas animadas (línea, dona, barras), calendario heatmap mensual, búsqueda global por fecha/monto/texto, **CSV** y **reporte PDF imprimible** |
+
+---
+
+## Arquitectura Zero-Knowledge (E2EE)
+
+En **Angular Wallet Personal**, el servidor **nunca** ve tus saldos, movimientos, medicinas, montos, contactos ni fotos de tickets en texto plano. Todo se cifra en el navegador con **Web Crypto API** antes de enviarse a Supabase.
+
+```mermaid
+flowchart LR
+    A["Frase Maestra<br/>(solo en tu dispositivo)"] -->|"PBKDF2-SHA256<br/>600,000 iter + salt 32B"| B["KEK<br/>(llave envolvente)"]
+    R["Recovery Key<br/>(24 caracteres)"] -->|"PBKDF2-SHA256<br/>600,000 iter + salt 32B"| BR["KEK Recuperación"]
+    B -->|"AES-256-GCM wrap"| D["DEK aleatoria 256-bit"]
+    BR -->|"AES-256-GCM wrap"| D
+    D -->|"Cifra cartera (22 tablas)<br/>y tickets (.bin) con IV 12B"| C["Ciphertext opaco"]
+    C -->|"RLS auth.uid() = user_id"| S[("Supabase Postgres<br/>+ Storage privado")]
+```
+
+| Propiedad de seguridad | Implementación |
+|---|---|
+| **Cifrado de datos y tickets** | `AES-256-GCM` autenticado (fotos comprimidas `max 1024px` antes de cifrar) |
+| **Derivación de llave (KDF)** | `PBKDF2-HMAC-SHA256` con **600,000 iteraciones** (`salt` de 32 bytes) |
+| **Acceso y recuperación** | Pantalla `AuthGate` estilo *Calendar Finance*: login, registro, recuperación de contraseña, bóveda E2EE y **Recovery Key de 24 caracteres** (copiable y descargable `.txt`) |
+| **Modo local instantáneo** | Opción *"Usar solo en este dispositivo (sin cuenta)"* + **PIN opcional (PBKDF2)** con bloqueo de 30 s tras 5 intentos fallidos |
+| **Aislamiento multi-tenant** | Políticas **Row Level Security (RLS)** en [`supabase/schema.sql`](./supabase/schema.sql) para tablas y bucket privado `encrypted_receipts` |
+
+---
+
+## Stack tecnológico
+
+| Capa | Tecnología |
+|---|---|
+| **Frontend** | React 19 · TypeScript 5.7 · Vite 6 (chunks separados) |
+| **Estilos y Animaciones** | Tailwind CSS v4 · Framer Motion 12 · Lucide Icons |
+| **Criptografía** | Web Crypto API nativa (`PBKDF2-SHA256` + `AES-256-GCM`) |
+| **Backend (Free Tier)** | Supabase Auth + PostgreSQL + RLS + Storage privado |
+| **Hosting (Free Tier)** | Vercel (`vercel.json` con rewrites SPA y cabeceras CSP) |
+| **PWA** | `manifest.webmanifest` + Service Worker + íconos PNG (`192`, `512`, `apple-touch-icon`) |
+
+---
+
+## Estructura del proyecto
+
+```text
+angular-wallet-web/
+├── docs/                        # Banner SVG y capturas del README
+├── public/                      # PWA manifest, Service Worker e íconos PNG/SVG
+├── supabase/
+│   └── schema.sql               # user_vaults, encrypted_wallet_snapshots, bucket y RLS
+└── src/
+    ├── components/
+    │   ├── AuthGate.tsx         # Login, registro, recuperación, bóveda E2EE y Recovery Key
+    │   ├── charts.tsx           # Gráficas animadas (línea, dona, barras, heatmap)
+    │   └── ui.tsx               # Primitivas fintech obsidian, dock flotante, PIN, tickets
+    ├── core/
+    │   ├── analytics.ts         # Motor unificado, presupuesto diario, alertas y heatmap
+    │   ├── apkImportExport.ts   # Import/export bidireccional .json APK + CSV + PDF + .ics
+    │   ├── config.ts            # Paleta, catálogos neutros y rutas Ko'ox de Campeche
+    │   ├── crypto.ts            # Zero-Knowledge E2EE + hash PIN PBKDF2
+    │   ├── format.ts            # Formato MXN, fechas, parseo seguro de decimales
+    │   ├── notifications.ts     # Recordatorios persistentes y Web Notifications
+    │   ├── receipts.ts          # Compresión cliente + IndexedDB + Supabase Storage cifrado
+    │   ├── repository.ts        # Persistencia local y snapshots cifrados en Supabase
+    │   ├── supabase.ts          # Cliente Supabase con fallback limpio a modo local
+    │   └── voiceParser.ts       # Intérprete en español para captura rápida
+    ├── hooks/
+    │   └── useWallet.ts         # Controlador reactivo completo (CRUD, Undo 5s, sync E2EE)
+    ├── types/
+    │   └── wallet.ts            # Modelos TypeScript (espejo de las 22 tablas Android)
+    ├── views/                   # 16 pantallas + modal QuickEntrySheet
+    └── App.tsx                  # AuthGate, Onboarding, navegación con historial y dock
+```
+
+---
 
 ## Inicio rápido local
 
 ```bash
+git clone https://github.com/DavidAngulo02/angular-wallet-web.git
+cd angular-wallet-web
 npm install
 npm run dev
 ```
 
-Abre `http://localhost:5174` (usa `localhost` o `HTTPS` para `crypto.subtle` y PWA).
+Abre `http://localhost:5174` *(usa `localhost` o `HTTPS` para `crypto.subtle` y PWA)*.
+
+---
 
 ## Despliegue gratis (Supabase + Vercel)
 
-1. **Supabase Free Tier:**
-   - Crea un proyecto en [supabase.com](https://supabase.com).
-   - En **SQL Editor**, ejecuta completo [`supabase/schema.sql`](./supabase/schema.sql).
-   - En **Authentication → Providers → Email**, deja activo Email/Password.
-   - Copia `Project URL` y `anon public key` desde **Project Settings → API**.
-2. **Variables de entorno** (en `.env.local` y en **Vercel → Settings → Environment Variables**):
-   ```env
-   VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
-   VITE_SUPABASE_ANON_KEY=tu_anon_public_key
-   ```
-3. **Vercel Free Tier:**
-   - Sube esta carpeta a un repo de GitHub e impórtalo en [vercel.com](https://vercel.com) (preset **Vite**, `vercel.json` ya está incluido).
-   - Haz **Deploy** y agrega tu URL `https://tu-app.vercel.app` en Supabase → **Authentication → URL Configuration**.
-4. **Instalar como PWA:**
-   - **Android (Chrome):** menú `⋮` → *Instalar aplicación*.
-   - **iPhone (Safari):** *Compartir* → *Agregar a pantalla de inicio*.
+### 1. Configurar Supabase (Free Tier)
+1. Crea un proyecto gratuito en [supabase.com](https://supabase.com).
+2. En **SQL Editor**, ejecuta completo [`supabase/schema.sql`](./supabase/schema.sql).
+3. En **Authentication → Providers → Email**, deja activo *Email/Password*.
+4. En **Project Settings → API**, copia `Project URL` y `publishable / anon key`.
 
-## Scripts
+### 2. Variables de entorno
+Copia `.env.example` a `.env.local` (desarrollo) y agrégalas en **Vercel → Settings → Environment Variables**:
 
-- `npm run dev`: servidor local con HMR.
-- `npm run typecheck`: verificación estricta TypeScript (`tsc --noEmit`).
-- `npm run build`: compilación de producción en `dist/`.
-- `npm run preview`: vista previa local del build de producción.
+```env
+VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
+VITE_SUPABASE_ANON_KEY=tu_clave_publishable_o_anon
+```
+
+### 3. Desplegar en Vercel (Free Tier)
+1. Importa este repositorio en [vercel.com](https://vercel.com) (preset **Vite**, `vercel.json` ya está incluido).
+2. Despliega y añade tu URL `https://angular-wallet-personal.vercel.app` en Supabase → **Authentication → URL Configuration** (`Site URL` y `Redirect URLs`).
+
+### 4. Instalar en Android o iPhone
+- **Android (Chrome):** abre [angular-wallet-personal.vercel.app](https://angular-wallet-personal.vercel.app) → menú **⋮** → **Instalar aplicación**.
+- **iPhone (Safari):** botón **Compartir** → **Agregar a pantalla de inicio**.
+
+---
+
+## Scripts disponibles
+
+| Comando | Descripción |
+|---|---|
+| `npm run dev` | Servidor local con HMR en el puerto `5174` |
+| `npm run typecheck` | Verificación estricta de TypeScript (`tsc --noEmit`) |
+| `npm run build` | Compila y divide chunks de producción en `dist/` |
+| `npm run preview` | Sirve localmente la build de producción |
+
+---
+
+<div align="center">
+  <sub>Hecho con privacidad por diseño por <strong>David Angulo</strong> — <strong>Angular Wallet Personal</strong></sub>
+</div>
