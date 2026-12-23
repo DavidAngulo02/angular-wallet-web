@@ -320,7 +320,11 @@ export function useWallet() {
 
   const signUpCloud = useCallback(async (email: string, password: string) => {
     if (!supabaseClient) throw new Error('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para usar la nube.')
-    const { data: res, error } = await supabaseClient.auth.signUp({ email: email.trim(), password })
+    const { data: res, error } = await supabaseClient.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { emailRedirectTo: window.location.origin },
+    })
     if (error) throw error
     return { needsConfirm: !res.session }
   }, [])
