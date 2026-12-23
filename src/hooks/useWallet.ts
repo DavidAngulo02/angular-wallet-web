@@ -22,6 +22,7 @@ import {
   fetchCloudEnvelope,
   hasPendingCloudSync,
   loadLocalWalletData,
+  normalizeWalletData,
   pullAndDecryptCloudSnapshot,
   pushEncryptedCloudSnapshot,
   saveCloudEnvelope,
@@ -35,6 +36,7 @@ import {
   type BasketPurchase,
   type Contact,
   type EncryptedEnvelope,
+  type EncryptedSnapshotRow,
   type FixedExpense,
   type GeneralCategory,
   type GeneralExpense,
@@ -122,10 +124,14 @@ export function useWallet() {
     lastSyncedMs: 0,
     lastError: null,
     pendingPush: hasPendingCloudSync(),
+    realtimeConnected: false,
   })
   const [cloudEnvelope, setCloudEnvelope] = useState<EncryptedEnvelope | null>(null)
   const dekRef = useRef<CryptoKey | null>(null)
   const revisionRef = useRef<number>(1)
+  const lastPushClientUpdatedMsRef = useRef<number>(0)
+  const pullInFlightRef = useRef<boolean>(false)
+  const lastForegroundPullMsRef = useRef<number>(0)
   const pushTimerRef = useRef<number | null>(null)
   const undoTimerRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
@@ -146,9 +152,11 @@ export function useWallet() {
     setSyncStatus((s) => ({ ...s, pendingPush: true }))
     if (pushTimerRef.current) window.clearTimeout(pushTimerRef.current)
     pushTimerRef.current = window.setTimeout(async () => {
+      pushTimerRef.current = null
       try {
         setSyncStatus((s) => ({ ...s, syncing: true, lastError: null }))
         const nextRev = revisionRef.current + 1
+        lastPushClientUpdatedMsRef.current = nextData.updatedMs
         await pushEncryptedCloudSnapshot(uid, dek, nextData, nextRev)
         revisionRef.current = nextRev
         setSyncStatus((s) => ({
@@ -264,6 +272,7 @@ export function useWallet() {
             userId: null,
             vaultUnlocked: false,
             hasCloudVault: false,
+            realtimeConnected: false,
           }))
           return
         }
@@ -300,16 +309,170 @@ export function useWallet() {
     }
   }, [])
 
-  // Flush pending cloud sync when browser goes back online
+  // Apply remote encrypted snapshot safely (ignoring self-echo and protecting pending local edits)
+  const applyRemoteSnapshotRow = useCallback(
+    async (row: Partial<EncryptedSnapshotRow> | null | undefined, source: 'realtime' | 'foreground') => {
+      const uid = syncStatus.userId
+      const dek = dekRef.current
+      if (!uid || !dek) return
+      if (hasPendingCloudSync() || pushTimerRef.current !== null) return
+      if (pullInFlightRef.current) return
+
+      const remoteRev = Number(row?.revision) || 0
+      const remoteUpdatedMs = Number(row?.client_updated_ms) || 0
+      if (remoteUpdatedMs > 0 && remoteUpdatedMs === lastPushClientUpdatedMsRef.current) return
+      if (remoteRev > 0 && remoteRev <= revisionRef.current && remoteUpdatedMs <= dataRef.current.updatedMs) {
+        return
+      }
+
+      pullInFlightRef.current = true
+      try {
+        let nextData: WalletData | null = null
+        let nextRev = remoteRev
+        let nextUpdatedMs = remoteUpdatedMs
+
+        if (row?.ciphertext && row?.iv) {
+          const decrypted = await cryptoEngine.decryptJson<WalletData>(dek, {
+            ciphertext: row.ciphertext,
+            iv: row.iv,
+          })
+          nextData = normalizeWalletData(decrypted)
+        } else {
+          const pulled = await pullAndDecryptCloudSnapshot(uid, dek)
+          if (!pulled) return
+          nextData = pulled.data
+          nextRev = pulled.revision
+          nextUpdatedMs = pulled.clientUpdatedMs
+        }
+
+        // Re-check local pending edits after async decryption
+        if (hasPendingCloudSync() || pushTimerRef.current !== null) return
+        if (nextUpdatedMs > 0 && nextUpdatedMs === lastPushClientUpdatedMsRef.current) return
+        if (nextRev <= revisionRef.current && nextUpdatedMs <= dataRef.current.updatedMs) return
+
+        revisionRef.current = Math.max(revisionRef.current, nextRev || 1)
+        dataRef.current = nextData
+        setData(nextData)
+        saveLocalWalletData(nextData)
+        setNowMs(Date.now())
+        setSyncStatus((s) => ({
+          ...s,
+          lastSyncedMs: Date.now(),
+          lastError: null,
+        }))
+        if (source === 'realtime') {
+          showToast('Datos actualizados en vivo')
+        }
+      } catch (err) {
+        setSyncStatus((s) => ({
+          ...s,
+          lastError: err instanceof Error ? err.message : 'Error al recibir actualización en vivo',
+        }))
+      } finally {
+        pullInFlightRef.current = false
+      }
+    },
+    [syncStatus.userId, showToast]
+  )
+
+  const pullLatestInBackground = useCallback(async () => {
+    const uid = syncStatus.userId
+    const dek = dekRef.current
+    if (!uid || !dek) return
+    if (hasPendingCloudSync() || pushTimerRef.current !== null) {
+      scheduleCloudPush(dataRef.current)
+      return
+    }
+    const now = Date.now()
+    if (now - lastForegroundPullMsRef.current < 1500) return
+    lastForegroundPullMsRef.current = now
+    if (pullInFlightRef.current) return
+
+    pullInFlightRef.current = true
+    try {
+      const pulled = await pullAndDecryptCloudSnapshot(uid, dek)
+      if (!pulled) return
+      if (hasPendingCloudSync() || pushTimerRef.current !== null) return
+      if (pulled.clientUpdatedMs > 0 && pulled.clientUpdatedMs === lastPushClientUpdatedMsRef.current) return
+      if (pulled.revision > revisionRef.current || pulled.clientUpdatedMs > dataRef.current.updatedMs) {
+        revisionRef.current = Math.max(revisionRef.current, pulled.revision)
+        dataRef.current = pulled.data
+        setData(pulled.data)
+        saveLocalWalletData(pulled.data)
+        setSyncStatus((s) => ({
+          ...s,
+          lastSyncedMs: Date.now(),
+          lastError: null,
+        }))
+        showToast('Datos sincronizados')
+      }
+    } catch {
+      // Silent on background pull to avoid noisy errors when waking offline
+    } finally {
+      pullInFlightRef.current = false
+    }
+  }, [syncStatus.userId, scheduleCloudPush, showToast])
+
+  // Supabase Realtime subscription + iOS PWA foreground resume pull
   useEffect(() => {
+    const uid = syncStatus.userId
+    if (!supabaseClient || !uid || !syncStatus.vaultUnlocked) {
+      setSyncStatus((s) => (s.realtimeConnected ? { ...s, realtimeConnected: false } : s))
+      return
+    }
+
+    const client = supabaseClient
+    const channel = client
+      .channel(`wallet-snapshot:${uid}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'encrypted_wallet_snapshots',
+          filter: `user_id=eq.${uid}`,
+        },
+        (payload) => {
+          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+            void applyRemoteSnapshotRow(payload.new as Partial<EncryptedSnapshotRow>, 'realtime')
+          }
+        }
+      )
+      .subscribe((status) => {
+        setSyncStatus((s) => ({
+          ...s,
+          realtimeConnected: status === 'SUBSCRIBED',
+        }))
+      })
+
+    const onResume = () => {
+      if (document.visibilityState === 'hidden') return
+      setNowMs(Date.now())
+      void pullLatestInBackground()
+    }
     const onOnline = () => {
-      if (hasPendingCloudSync() && syncStatus.userId && dekRef.current) {
+      setNowMs(Date.now())
+      if (hasPendingCloudSync() && dekRef.current) {
         scheduleCloudPush(dataRef.current)
+      } else {
+        void pullLatestInBackground()
       }
     }
+
+    document.addEventListener('visibilitychange', onResume)
+    window.addEventListener('pageshow', onResume)
+    window.addEventListener('focus', onResume)
     window.addEventListener('online', onOnline)
-    return () => window.removeEventListener('online', onOnline)
-  }, [scheduleCloudPush, syncStatus.userId])
+
+    return () => {
+      document.removeEventListener('visibilitychange', onResume)
+      window.removeEventListener('pageshow', onResume)
+      window.removeEventListener('focus', onResume)
+      window.removeEventListener('online', onOnline)
+      void client.removeChannel(channel)
+      setSyncStatus((s) => (s.realtimeConnected ? { ...s, realtimeConnected: false } : s))
+    }
+  }, [syncStatus.userId, syncStatus.vaultUnlocked, applyRemoteSnapshotRow, pullLatestInBackground, scheduleCloudPush])
 
   // Cloud Auth + Zero-Knowledge E2EE Vault methods
   const signInCloud = useCallback(async (email: string, password: string) => {
@@ -343,6 +506,7 @@ export function useWallet() {
       userId: null,
       vaultUnlocked: false,
       hasCloudVault: false,
+      realtimeConnected: false,
     }))
     showToast('Sesión de nube cerrada')
   }, [showToast])
@@ -386,6 +550,7 @@ export function useWallet() {
     try {
       const { envelope, dek, recoveryKey } = await cryptoEngine.createEnvelope(masterPassphrase)
       await saveCloudEnvelope(uid, envelope)
+      lastPushClientUpdatedMsRef.current = dataRef.current.updatedMs
       await pushEncryptedCloudSnapshot(uid, dek, dataRef.current, 1)
       dekRef.current = dek
       revisionRef.current = 1
@@ -431,10 +596,12 @@ export function useWallet() {
           setData(pulled.data)
           saveLocalWalletData(pulled.data)
         } else {
+          lastPushClientUpdatedMsRef.current = local.updatedMs
           await pushEncryptedCloudSnapshot(uid, dek, local, pulled.revision + 1)
           revisionRef.current = pulled.revision + 1
         }
       } else {
+        lastPushClientUpdatedMsRef.current = dataRef.current.updatedMs
         await pushEncryptedCloudSnapshot(uid, dek, dataRef.current, 1)
         revisionRef.current = 1
       }
@@ -471,6 +638,7 @@ export function useWallet() {
         showToast('Datos actualizados desde la nube')
       } else {
         const nextRev = Math.max(revisionRef.current, pulled?.revision ?? 0) + 1
+        lastPushClientUpdatedMsRef.current = dataRef.current.updatedMs
         await pushEncryptedCloudSnapshot(uid, dek, dataRef.current, nextRev)
         revisionRef.current = nextRev
         showToast('Copia cifrada subida a Supabase')

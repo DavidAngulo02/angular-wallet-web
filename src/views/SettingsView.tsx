@@ -231,6 +231,11 @@ export function SettingsView({
             {syncStatus.lastSyncedMs > 0 && (
               <p className="text-[11px] text-[#4ade80]">Última sincronización: {formatDateTime(syncStatus.lastSyncedMs)}</p>
             )}
+            <p className={`text-[11px] ${syncStatus.realtimeConnected ? 'text-[#38bdf8]' : 'text-[#a7b1d6]'}`}>
+              {syncStatus.realtimeConnected
+                ? 'Canal en vivo activo (Supabase Realtime)'
+                : 'Sincronización al volver a la app o manual'}
+            </p>
             {syncStatus.lastError && <p className="text-[11px] text-[#fb7185]">{syncStatus.lastError}</p>}
             <div className="flex gap-2">
               <button
