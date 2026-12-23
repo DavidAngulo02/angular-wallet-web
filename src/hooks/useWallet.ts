@@ -105,6 +105,12 @@ export function useWallet() {
   })
 
   // Cloud E2EE Vault state
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured)
+  const [passwordRecovery, setPasswordRecovery] = useState(false)
+  const [localOnlyMode, setLocalOnlyMode] = useState(
+    () => localStorage.getItem('awp_local_only_v1') === '1'
+  )
+  const [recoveryKeyToReveal, setRecoveryKeyToReveal] = useState<string | null>(null)
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
     mode: isSupabaseConfigured ? 'supabase' : 'local',
     connected: isSupabaseConfigured,
@@ -239,25 +245,28 @@ export function useWallet() {
 
   // Track Supabase Auth session
   useEffect(() => {
-    if (!supabaseClient) return
+    if (!supabaseClient) {
+      setAuthReady(true)
+      return
+    }
     let active = true
     const syncSession = async () => {
-      const { data: sessionData } = await supabaseClient!.auth.getSession()
-      if (!active) return
-      const user = sessionData.session?.user
-      if (!user) {
-        dekRef.current = null
-        setCloudEnvelope(null)
-        setSyncStatus((s) => ({
-          ...s,
-          userEmail: null,
-          userId: null,
-          vaultUnlocked: false,
-          hasCloudVault: false,
-        }))
-        return
-      }
       try {
+        const { data: sessionData } = await supabaseClient!.auth.getSession()
+        if (!active) return
+        const user = sessionData.session?.user
+        if (!user) {
+          dekRef.current = null
+          setCloudEnvelope(null)
+          setSyncStatus((s) => ({
+            ...s,
+            userEmail: null,
+            userId: null,
+            vaultUnlocked: false,
+            hasCloudVault: false,
+          }))
+          return
+        }
         const env = await fetchCloudEnvelope(user.id)
         if (!active) return
         setCloudEnvelope(env)
@@ -272,14 +281,17 @@ export function useWallet() {
         if (!active) return
         setSyncStatus((s) => ({
           ...s,
-          userEmail: user.email ?? null,
-          userId: user.id,
           lastError: err instanceof Error ? err.message : 'No se pudo consultar la bóveda',
         }))
+      } finally {
+        if (active) setAuthReady(true)
       }
     }
     void syncSession()
-    const { data: listener } = supabaseClient.auth.onAuthStateChange(() => {
+    const { data: listener } = supabaseClient.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecovery(true)
+      }
       void syncSession()
     })
     return () => {
@@ -316,6 +328,8 @@ export function useWallet() {
   const signOutCloud = useCallback(async () => {
     dekRef.current = null
     setCloudEnvelope(null)
+    setRecoveryKeyToReveal(null)
+    setPasswordRecovery(false)
     if (supabaseClient) {
       await supabaseClient.auth.signOut()
     }
@@ -328,6 +342,35 @@ export function useWallet() {
     }))
     showToast('Sesión de nube cerrada')
   }, [showToast])
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    if (!supabaseClient) throw new Error('Supabase no está configurado.')
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin,
+    })
+    if (error) throw error
+  }, [])
+
+  const updateAccountPassword = useCallback(async (newPassword: string) => {
+    if (!supabaseClient) throw new Error('Supabase no está configurado.')
+    const { error } = await supabaseClient.auth.updateUser({ password: newPassword })
+    if (error) throw error
+    setPasswordRecovery(false)
+  }, [])
+
+  const continueLocalOnly = useCallback(() => {
+    localStorage.setItem('awp_local_only_v1', '1')
+    setLocalOnlyMode(true)
+  }, [])
+
+  const exitLocalOnly = useCallback(() => {
+    localStorage.removeItem('awp_local_only_v1')
+    setLocalOnlyMode(false)
+  }, [])
+
+  const confirmRecoverySaved = useCallback(() => {
+    setRecoveryKeyToReveal(null)
+  }, [])
 
   const createCloudVault = useCallback(async (masterPassphrase: string): Promise<string> => {
     const uid = syncStatus.userId
@@ -343,6 +386,7 @@ export function useWallet() {
       dekRef.current = dek
       revisionRef.current = 1
       setCloudEnvelope(envelope)
+      setRecoveryKeyToReveal(recoveryKey)
       setSyncStatus((s) => ({
         ...s,
         syncing: false,
@@ -1464,6 +1508,15 @@ export function useWallet() {
     toast,
     unlocked,
     setUnlocked,
+    authReady,
+    passwordRecovery,
+    localOnlyMode,
+    recoveryKeyToReveal,
+    continueLocalOnly,
+    exitLocalOnly,
+    confirmRecoverySaved,
+    requestPasswordReset,
+    updateAccountPassword,
     syncStatus,
     cloudEnvelope,
     isFreeTransferActive,

@@ -5,6 +5,8 @@ import { useWallet } from './hooks/useWallet'
 import type { AppRoute, QuickEntryMode } from './types/wallet'
 import { formatMoney, parseMoneyInput } from './core/format'
 import { getDueScheduledPayments } from './core/notifications'
+import { isSupabaseConfigured } from './core/supabase'
+import { AuthGate } from './components/AuthGate'
 import { FloatingDock, PinLockOverlay, UndoToast } from './components/ui'
 import { HomeView } from './views/HomeView'
 import { ModulesView } from './views/ModulesView'
@@ -70,6 +72,71 @@ export function App() {
 
   if (!wallet.unlocked) {
     return <PinLockOverlay onVerify={wallet.verifyUnlockPin} />
+  }
+
+  // Login & Zero-Knowledge E2EE Cloud Vault Gate (same flow as Calendar Finance)
+  if (isSupabaseConfigured && !wallet.localOnlyMode) {
+    if (!wallet.authReady) {
+      return (
+        <div className="aurora-bg min-h-[100dvh] flex flex-col items-center justify-center gap-3">
+          <div className="w-10 h-10 rounded-2xl hero-gradient animate-pulse" />
+          <p className="text-xs text-[#a7b1d6]">Cargando sesión...</p>
+        </div>
+      )
+    }
+    if (wallet.passwordRecovery) {
+      return (
+        <AuthGate
+          mode="reset_password"
+          email={wallet.syncStatus.userEmail}
+          onResetPassword={wallet.updateAccountPassword}
+        />
+      )
+    }
+    if (!wallet.syncStatus.userId) {
+      return (
+        <AuthGate
+          mode="needs_auth"
+          onSignIn={wallet.signInCloud}
+          onSignUp={wallet.signUpCloud}
+          onForgotPassword={wallet.requestPasswordReset}
+          onContinueLocal={wallet.continueLocalOnly}
+        />
+      )
+    }
+    if (wallet.recoveryKeyToReveal) {
+      return (
+        <AuthGate
+          mode="recovery_reveal"
+          email={wallet.syncStatus.userEmail}
+          recoveryKey={wallet.recoveryKeyToReveal}
+          onConfirmRecoverySaved={wallet.confirmRecoverySaved}
+        />
+      )
+    }
+    if (!wallet.syncStatus.hasCloudVault) {
+      return (
+        <AuthGate
+          mode="needs_vault_setup"
+          email={wallet.syncStatus.userEmail}
+          onSetupVault={async (pass) => {
+            await wallet.createCloudVault(pass)
+          }}
+          onSignOut={wallet.signOutCloud}
+        />
+      )
+    }
+    if (!wallet.syncStatus.vaultUnlocked) {
+      return (
+        <AuthGate
+          mode="locked"
+          email={wallet.syncStatus.userEmail}
+          onUnlockVault={(pass) => wallet.unlockCloudVault(pass, false)}
+          onUnlockWithRecovery={(key) => wallet.unlockCloudVault(key, true)}
+          onSignOut={wallet.signOutCloud}
+        />
+      )
+    }
   }
 
   if (!wallet.data.settings.onboardingCompleted) {

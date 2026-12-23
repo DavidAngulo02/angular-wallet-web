@@ -171,6 +171,11 @@ export function SettingsView({
             <button type="button" onClick={() => setIsSignUp((v) => !v)} className="w-full text-xs text-[#7281ff] hover:underline">
               {isSignUp ? 'Ya tengo cuenta — Iniciar sesión' : '¿Primera vez? Crear cuenta gratis'}
             </button>
+            {wallet.localOnlyMode && (
+              <button type="button" onClick={wallet.exitLocalOnly} className="w-full text-xs text-[#a7b1d6] hover:text-white">
+                Mostrar pantalla de inicio de sesión al abrir
+              </button>
+            )}
           </div>
         ) : !syncStatus.vaultUnlocked ? (
           <div className="space-y-2.5">
