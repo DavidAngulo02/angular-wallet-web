@@ -231,6 +231,21 @@ export class CryptoEngine {
       .join(':')
   }
 
+  async cloneNonExtractable(dek: CryptoKey): Promise<CryptoKey> {
+    const raw = await crypto.subtle.exportKey('raw', dek)
+    try {
+      return await crypto.subtle.importKey(
+        'raw',
+        raw,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      )
+    } finally {
+      new Uint8Array(raw).fill(0)
+    }
+  }
+
   // Device PIN hashing compatible with Android APK PBKDF2-SHA256
   generatePinSalt(): string {
     return bytesToBase64(randomBytes(16))

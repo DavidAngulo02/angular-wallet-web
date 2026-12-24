@@ -236,6 +236,20 @@ export function SettingsView({
                 ? 'Canal en vivo activo (Supabase Realtime)'
                 : 'Sincronización al volver a la app o manual'}
             </p>
+            {syncStatus.deviceTrusted && (
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#192249]/70 border border-white/10 px-3 py-2">
+                <p className="text-[11px] text-[#c7d0ff]">
+                  Dispositivo recordado · no pedirá frase maestra
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void wallet.forgetThisDevice()}
+                  className="text-[11px] font-semibold text-[#fb7185] hover:underline shrink-0"
+                >
+                  Olvidar
+                </button>
+              </div>
+            )}
             {syncStatus.lastError && <p className="text-[11px] text-[#fb7185]">{syncStatus.lastError}</p>}
             <div className="flex gap-2">
               <button

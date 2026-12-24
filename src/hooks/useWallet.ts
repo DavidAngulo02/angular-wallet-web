@@ -6,6 +6,11 @@ import {
 } from '../core/config'
 import { cryptoEngine } from '../core/crypto'
 import {
+  clearTrustedDeviceDek,
+  loadTrustedDeviceDek,
+  saveTrustedDeviceDek,
+} from '../core/deviceKeyStore'
+import {
   activeKooxFare,
   initialsFromName,
   isCardMethod,
@@ -125,6 +130,7 @@ export function useWallet() {
     lastError: null,
     pendingPush: hasPendingCloudSync(),
     realtimeConnected: false,
+    deviceTrusted: false,
   })
   const [cloudEnvelope, setCloudEnvelope] = useState<EncryptedEnvelope | null>(null)
   const dekRef = useRef<CryptoKey | null>(null)
@@ -273,17 +279,62 @@ export function useWallet() {
             vaultUnlocked: false,
             hasCloudVault: false,
             realtimeConnected: false,
+            deviceTrusted: false,
           }))
           return
         }
         const env = await fetchCloudEnvelope(user.id)
         if (!active) return
         setCloudEnvelope(env)
+
+        let autoUnlocked = Boolean(dekRef.current)
+        let deviceTrusted = false
+        let pulledMs = 0
+
+        if (env && !dekRef.current) {
+          const fp = await cryptoEngine.getVaultFingerprint(env)
+          const savedDek = await loadTrustedDeviceDek(user.id, fp)
+          if (!active) return
+          if (savedDek) {
+            try {
+              const pulled = await pullAndDecryptCloudSnapshot(user.id, savedDek)
+              if (!active) return
+              dekRef.current = savedDek
+              autoUnlocked = true
+              deviceTrusted = true
+              pulledMs = Date.now()
+              if (pulled) {
+                revisionRef.current = pulled.revision
+                const local = dataRef.current
+                const localHasEntries =
+                  local.generalExpenses.length + local.trips.length + local.laundryOrders.length + local.medicinePurchases.length > 0
+                if (!localHasEntries || pulled.clientUpdatedMs >= local.updatedMs) {
+                  dataRef.current = pulled.data
+                  setData(pulled.data)
+                  saveLocalWalletData(pulled.data)
+                } else {
+                  lastPushClientUpdatedMsRef.current = local.updatedMs
+                  await pushEncryptedCloudSnapshot(user.id, savedDek, local, pulled.revision + 1)
+                  revisionRef.current = pulled.revision + 1
+                }
+              }
+            } catch {
+              await clearTrustedDeviceDek(user.id)
+              dekRef.current = null
+              autoUnlocked = false
+              deviceTrusted = false
+            }
+          }
+        }
+
         setSyncStatus((s) => ({
           ...s,
           userEmail: user.email ?? null,
           userId: user.id,
           hasCloudVault: Boolean(env),
+          vaultUnlocked: autoUnlocked ? true : s.vaultUnlocked,
+          deviceTrusted: deviceTrusted || s.deviceTrusted,
+          lastSyncedMs: pulledMs || s.lastSyncedMs,
           lastError: null,
         }))
       } catch (err) {
@@ -507,9 +558,18 @@ export function useWallet() {
       vaultUnlocked: false,
       hasCloudVault: false,
       realtimeConnected: false,
+      deviceTrusted: false,
     }))
     showToast('Sesión de nube cerrada')
   }, [showToast])
+
+  const forgetThisDevice = useCallback(async () => {
+    const uid = syncStatus.userId
+    if (!uid) return
+    await clearTrustedDeviceDek(uid)
+    setSyncStatus((s) => ({ ...s, deviceTrusted: false }))
+    showToast('Este dispositivo volverá a pedir frase maestra')
+  }, [syncStatus.userId, showToast])
 
   const requestPasswordReset = useCallback(async (email: string) => {
     if (!supabaseClient) throw new Error('Supabase no está configurado.')
@@ -552,6 +612,8 @@ export function useWallet() {
       await saveCloudEnvelope(uid, envelope)
       lastPushClientUpdatedMsRef.current = dataRef.current.updatedMs
       await pushEncryptedCloudSnapshot(uid, dek, dataRef.current, 1)
+      const fp = await cryptoEngine.getVaultFingerprint(envelope)
+      const saved = await saveTrustedDeviceDek(uid, dek, fp)
       dekRef.current = dek
       revisionRef.current = 1
       setCloudEnvelope(envelope)
@@ -561,6 +623,7 @@ export function useWallet() {
         syncing: false,
         hasCloudVault: true,
         vaultUnlocked: true,
+        deviceTrusted: saved,
         lastSyncedMs: Date.now(),
         pendingPush: false,
       }))
@@ -605,14 +668,17 @@ export function useWallet() {
         await pushEncryptedCloudSnapshot(uid, dek, dataRef.current, 1)
         revisionRef.current = 1
       }
+      const fp = await cryptoEngine.getVaultFingerprint(cloudEnvelope)
+      const saved = await saveTrustedDeviceDek(uid, dek, fp)
       setSyncStatus((s) => ({
         ...s,
         syncing: false,
         vaultUnlocked: true,
+        deviceTrusted: saved,
         lastSyncedMs: Date.now(),
         pendingPush: false,
       }))
-      showToast('Bóveda E2EE desbloqueada')
+      showToast('Bóveda E2EE desbloqueada y dispositivo recordado')
     } catch (err) {
       setSyncStatus((s) => ({
         ...s,
@@ -1699,6 +1765,7 @@ export function useWallet() {
     signInCloud,
     signUpCloud,
     signOutCloud,
+    forgetThisDevice,
     createCloudVault,
     unlockCloudVault,
     syncNowCloud,

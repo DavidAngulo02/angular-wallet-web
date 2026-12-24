@@ -464,4 +464,5 @@ export interface SyncStatus {
   lastError: string | null
   pendingPush: boolean
   realtimeConnected: boolean
+  deviceTrusted: boolean
 }
