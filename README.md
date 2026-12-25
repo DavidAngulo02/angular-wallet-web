@@ -9,6 +9,10 @@
 </p>
 
 <p>
+  <a href="https://angular-wallet-personal.vercel.app"><img src="https://img.shields.io/badge/App_en_vivo-angular--wallet--personal-5362FF?style=for-the-badge&logo=vercel&logoColor=white" alt="Abrir Angular Wallet Personal en vivo" /></a>
+</p>
+
+<p>
   <img src="https://img.shields.io/badge/Autor-David_Angulo-5362FF?style=flat-square&logo=github&logoColor=white" alt="Autor David Angulo" />
   <img src="https://img.shields.io/badge/Version-1.0.0-7281FF?style=flat-square" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0A0B0E" alt="React 19" />
@@ -18,7 +22,7 @@
   <img src="https://img.shields.io/badge/E2EE-AES--256--GCM-4ADE80?style=flat-square&logo=letsencrypt&logoColor=052E16" alt="E2EE AES-256-GCM" />
   <img src="https://img.shields.io/badge/Supabase-Free_Tier-3ECF8E?style=flat-square&logo=supabase&logoColor=052E16" alt="Supabase" />
   <img src="https://img.shields.io/badge/Vercel-Live-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
-  <img src="https://img.shields.io/badge/PWA-iOS_%26_Android-8B5CF6?style=flat-square" alt="PWA Ready" />
+  <img src="https://img.shields.io/badge/Licencia-All_Rights_Reserved-F43F5E?style=flat-square" alt="All Rights Reserved" />
 </p>
 
 <p>
@@ -154,13 +158,21 @@ flowchart LR
 | **Frontend** | React 19 · TypeScript 5.7 · Vite 6 (chunks separados) |
 | **Estilos y Animaciones** | Tailwind CSS v4 · Framer Motion 12 · Lucide Icons |
 | **Criptografía** | Web Crypto API nativa (`PBKDF2-SHA256` + `AES-256-GCM`) |
-| **Backend (Free Tier)** | Supabase Auth + PostgreSQL + RLS + Storage privado |
+| **Backend (Free Tier)** | Supabase Auth + PostgreSQL + Realtime + RLS + Storage privado |
 | **Hosting (Free Tier)** | Vercel (`vercel.json` con rewrites SPA y cabeceras CSP) |
 | **PWA** | `manifest.webmanifest` + Service Worker + íconos PNG (`192`, `512`, `apple-touch-icon`) |
 
 ---
 
 ## Estructura del proyecto
+
+> **Para revisión técnica / reclutadores:** puedes abrir directamente las 5 piezas clave de `src/core/` y [`supabase/schema.sql`](./supabase/schema.sql) (multi-tenancy, RLS con `(select auth.uid()) = user_id` y funciones con `search_path = ''`):
+> - [`crypto.ts`](./src/core/crypto.ts) — `PBKDF2-SHA256` (600,000 iter.), `AES-256-GCM`, *Envelope Encryption*, *Recovery Key* y hash PIN `PBKDF2`.
+> - [`repository.ts`](./src/core/repository.ts) — persistencia local y sincronización de snapshots cifrados E2EE en Supabase.
+> - [`apkImportExport.ts`](./src/core/apkImportExport.ts) — importación/exportación bidireccional `.json` (22 tablas compatibles con APK Android), CSV, PDF e `.ics`.
+> - [`analytics.ts`](./src/core/analytics.ts) — motor unificado, presupuesto diario sugerido, alertas y calendario heatmap.
+> - [`receipts.ts`](./src/core/receipts.ts) — compresión cliente (`max 1024px` JPEG), IndexedDB y subida cifrada opcional a Supabase Storage.
+> - [`deviceKeyStore.ts`](./src/core/deviceKeyStore.ts) — llave de bóveda confiable en IndexedDB para desbloqueo automático en este dispositivo.
 
 ```text
 angular-wallet-web/
@@ -178,6 +190,7 @@ angular-wallet-web/
     │   ├── apkImportExport.ts   # Import/export bidireccional .json APK + CSV + PDF + .ics
     │   ├── config.ts            # Paleta, catálogos neutros y rutas Ko'ox de Campeche
     │   ├── crypto.ts            # Zero-Knowledge E2EE + hash PIN PBKDF2
+    │   ├── deviceKeyStore.ts    # Dispositivo confiable (IndexedDB) para auto-desbloqueo
     │   ├── format.ts            # Formato MXN, fechas, parseo seguro de decimales
     │   ├── notifications.ts     # Recordatorios persistentes y Web Notifications
     │   ├── receipts.ts          # Compresión cliente + IndexedDB + Supabase Storage cifrado
@@ -244,6 +257,14 @@ VITE_SUPABASE_ANON_KEY=tu_clave_publishable_o_anon
 
 ---
 
+## Licencia
+
+**Todos los derechos reservados — Copyright © 2026 David Angulo (`@DavidAngulo02`).**  
+Consulta el archivo [`LICENSE`](./LICENSE) para más detalles.
+
+---
+
 <div align="center">
-  <sub>Hecho con privacidad por diseño por <strong>David Angulo</strong> — <strong>Angular Wallet Personal</strong></sub>
+  <sub>Hecho con privacidad por diseño por <a href="https://github.com/DavidAngulo02"><strong>David Angulo (@DavidAngulo02)</strong></a> · <strong>Angular Wallet Personal</strong></sub>
+  <!-- Añade aquí tu LinkedIn y correo profesional si deseas mostrarlos al pie -->
 </div>
