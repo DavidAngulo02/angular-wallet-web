@@ -31,7 +31,7 @@
   <a href="#vista-previa"><strong>Capturas</strong></a> ·
   <a href="#módulos-incluidos"><strong>Módulos</strong></a> ·
   <a href="#arquitectura-zero-knowledge-e2ee"><strong>Seguridad E2EE</strong></a> ·
-  <a href="#estructura-del-proyecto"><strong>Arquitectura</strong></a> ·
+  <a href="#arquitectura-de-alto-nivel"><strong>Arquitectura</strong></a> ·
   <a href="#despliegue-gratis-supabase--vercel"><strong>Despliegue</strong></a>
 </p>
 
@@ -126,8 +126,8 @@ Nació para llevar las finanzas reales del día a día en un solo lugar —**tra
 | Módulo | Lo que resuelve |
 |---|---|
 | **Inicio y 3 saldos independientes** | **Tarjeta + Efectivo** en el balance principal y **Tarjeta Ko'ox aparte**, checklist *Primeros pasos*, presupuesto con sugerido diario y alertas activas |
-| **Nuevo gasto / ingreso rápido** | Teclado numérico dedicado, selector de método, intérprete de frases en español (`"80 pesos oxxo"`, `"transbordo koox"`), tickets comprimidos y **Deshacer 5 s** |
-| **Ko'ox y transporte (Campeche)** | Rutas locales, tarifa general/preferencial, **transbordo gratis de 90 min con contador en vivo**, recargas y aviso de saldo bajo |
+| **Nuevo gasto / ingreso rápido** | Teclado numérico dedicado, selector de método, intérprete de frases en español (`"80 pesos oxxo"`, `"transbordo koox"`), tickets comprimidos, *swipe* en filas, duplicar movimientos y **Deshacer 7 s** |
+| **Ko'ox y transporte (Campeche)** | Rutas locales, registro en **1 toque**, tarifa general/preferencial, **transbordo gratis de 90 min con contador en vivo**, recargas y aviso de saldo bajo |
 | **Gastos generales** | Tiendita, OXXO, Súper y Cenas con filtro por categoría, edición rápida y confirmación al borrar |
 | **Medicinas y farmacias** | Catálogo con ciclo de recompra, **gráfica histórica de precio** y comparativa *Más económica / Más cara* por farmacia |
 | **Lavandería por montones** | Montones personalizables, prendas predeterminadas y personalizadas, *Repetir última orden*, estado (*Enviada / Lista / Recogida*), piezas devueltas y gasto mensual por montón |
@@ -161,8 +161,8 @@ flowchart LR
 | **Cifrado de datos y tickets** | `AES-256-GCM` autenticado (fotos comprimidas `max 1024px` antes de cifrar) |
 | **Derivación de llave (KDF)** | `PBKDF2-HMAC-SHA256` con **600,000 iteraciones** (`salt` de 32 bytes) |
 | **Acceso y recuperación** | Pantalla `AuthGate` estilo *Calendar Finance*: login, registro, recuperación de contraseña, bóveda E2EE y **Recovery Key de 24 caracteres** (copiable y descargable `.txt`) |
-| **Modo local instantáneo** | Opción *"Usar solo en este dispositivo (sin cuenta)"* + **PIN opcional (PBKDF2)** con bloqueo de 30 s tras 5 intentos fallidos |
-| **Aislamiento multi-tenant** | Políticas **Row Level Security (RLS)** en [`supabase/schema.sql`](./supabase/schema.sql) para tablas y bucket privado `encrypted_receipts` |
+| **Modo local y dispositivo confiable** | Opción *"Usar solo en este dispositivo (sin cuenta)"*, **PIN opcional (PBKDF2)** con bloqueo de 30 s tras 5 intentos fallidos y llave no extraíble en **IndexedDB** para auto-desbloqueo |
+| **Sincronización y RLS** | **Supabase Realtime** entre dispositivos + políticas **Row Level Security (RLS)** y funciones con `search_path` restringido en [`supabase/schema.sql`](./supabase/schema.sql) |
 
 ---
 
@@ -179,46 +179,27 @@ flowchart LR
 
 ---
 
-## Estructura del proyecto
+## Arquitectura de alto nivel
 
-> **Para revisión técnica / reclutadores:** puedes abrir directamente las 5 piezas clave de `src/core/` y [`supabase/schema.sql`](./supabase/schema.sql) (multi-tenancy, RLS con `(select auth.uid()) = user_id` y funciones con `search_path = ''`):
-> - [`crypto.ts`](./src/core/crypto.ts) — `PBKDF2-SHA256` (600,000 iter.), `AES-256-GCM`, *Envelope Encryption*, *Recovery Key* y hash PIN `PBKDF2`.
-> - [`repository.ts`](./src/core/repository.ts) — persistencia local y sincronización de snapshots cifrados E2EE en Supabase.
-> - [`apkImportExport.ts`](./src/core/apkImportExport.ts) — importación/exportación bidireccional `.json` (22 tablas compatibles con APK Android), CSV, PDF e `.ics`.
-> - [`analytics.ts`](./src/core/analytics.ts) — motor unificado, presupuesto diario sugerido, alertas y calendario heatmap.
-> - [`receipts.ts`](./src/core/receipts.ts) — compresión cliente (`max 1024px` JPEG), IndexedDB y subida cifrada opcional a Supabase Storage.
-> - [`deviceKeyStore.ts`](./src/core/deviceKeyStore.ts) — llave de bóveda confiable en IndexedDB para desbloqueo automático en este dispositivo.
+El proyecto separa la interfaz React de la lógica criptográfica, los cálculos analíticos, la interoperabilidad con Android y la persistencia cifrada:
 
-```text
-angular-wallet-web/
-├── docs/                        # Banner SVG y capturas del README
-├── public/                      # PWA manifest, Service Worker e íconos PNG/SVG
-├── supabase/
-│   └── schema.sql               # user_vaults, encrypted_wallet_snapshots, bucket y RLS
-└── src/
-    ├── components/
-    │   ├── AuthGate.tsx         # Login, registro, recuperación, bóveda E2EE y Recovery Key
-    │   ├── charts.tsx           # Gráficas animadas (línea, dona, barras, heatmap)
-    │   └── ui.tsx               # Primitivas fintech obsidian, dock flotante, PIN, tickets
-    ├── core/
-    │   ├── analytics.ts         # Motor unificado, presupuesto diario, alertas y heatmap
-    │   ├── apkImportExport.ts   # Import/export bidireccional .json APK + CSV + PDF + .ics
-    │   ├── config.ts            # Paleta, catálogos neutros y rutas Ko'ox de Campeche
-    │   ├── crypto.ts            # Zero-Knowledge E2EE + hash PIN PBKDF2
-    │   ├── deviceKeyStore.ts    # Dispositivo confiable (IndexedDB) para auto-desbloqueo
-    │   ├── format.ts            # Formato MXN, fechas, parseo seguro de decimales
-    │   ├── notifications.ts     # Recordatorios persistentes y Web Notifications
-    │   ├── receipts.ts          # Compresión cliente + IndexedDB + Supabase Storage cifrado
-    │   ├── repository.ts        # Persistencia local y snapshots cifrados en Supabase
-    │   ├── supabase.ts          # Cliente Supabase con fallback limpio a modo local
-    │   └── voiceParser.ts       # Intérprete en español para captura rápida
-    ├── hooks/
-    │   └── useWallet.ts         # Controlador reactivo completo (CRUD, Undo 5s, sync E2EE)
-    ├── types/
-    │   └── wallet.ts            # Modelos TypeScript (espejo de las 22 tablas Android)
-    ├── views/                   # 16 pantallas + modal QuickEntrySheet
-    └── App.tsx                  # AuthGate, Onboarding, navegación con historial y dock
-```
+| Capa | Patrón / Rol | Responsabilidad |
+|---|---|---|
+| **Configuración** | *Single Source of Truth* | Paleta visual, catálogos neutros, rutas Ko'ox de Campeche y parámetros globales. |
+| **Motor Criptográfico** | Encapsulación (`Web Crypto API` + `IndexedDB`) | Derivación `PBKDF2-SHA256` (600,000 iter.), `AES-256-GCM`, *Envelope Encryption*, *Recovery Key*, PIN `PBKDF2` y llave no extraíble para dispositivo confiable. |
+| **Dominio & Analítica** | *Unified Ledger* & Servicios | Presupuesto diario sugerido, alertas activas, heatmap mensual, intérprete en español y recordatorios locales / `.ics`. |
+| **Interoperabilidad & Tickets** | Adaptadores de formato & Storage | Importación/exportación bidireccional `.json` (22 tablas compatibles con APK Android), CSV, reporte PDF y compresión/cifrado de tickets. |
+| **Persistencia & Sincronización** | *Offline-first* + Cloud E2EE | Almacenamiento local inmediato, snapshots cifrados atómicos en Supabase y sincronización **Realtime** entre dispositivos. |
+| **Presentación & PWA** | React 19 + Hooks + Framer Motion | 16 vistas móviles, *swipe*, barra *Deshacer* (7 s), *shortcuts* PWA y aviso automático de actualización (*Service Worker v3*). |
+
+> *La estructura interna del código se mantiene desacoplada y modular dentro de `src/`.*
+
+### Decisiones de ingeniería
+
+- **¿Por qué snapshot cifrado atómico en lugar de filas sueltas en texto plano?** — Garantiza consistencia total entre los 3 saldos independientes (*Tarjeta*, *Efectivo* y *Ko'ox*), reembolsos automáticos y *Deshacer* (7 s), evitando que el servidor infiera montos o patrones de gasto.
+- **¿Por qué Zero-Knowledge (E2EE) con Envelope Encryption?** — Si la base de datos fuera comprometida, solo expondría blobs `AES-256-GCM` opacos. Separar la `DEK` de la frase maestra permite cambiar contraseñas o recuperar la bóveda sin re-cifrar todo.
+- **¿Por qué SPA (Vite) + PWA en lugar de SSR?** — Ningún dato financiero en texto plano cruza un servidor intermedio; carga al instante en Android/iPhone y funciona offline con *Service Worker* y **shortcuts** nativos.
+- **¿Por qué RLS endurecida en Postgres?** — Defensa en profundidad: además del cifrado E2EE en cliente, cada usuario autenticado solo accede a sus propios registros y tickets (`(select auth.uid()) = user_id`).
 
 ---
 
