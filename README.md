@@ -27,6 +27,7 @@
 
 <p>
   <a href="https://angular-wallet-personal.vercel.app"><strong>App en vivo</strong></a> ·
+  <a href="#demo-animada"><strong>Demo</strong></a> ·
   <a href="#vista-previa"><strong>Capturas</strong></a> ·
   <a href="#módulos-incluidos"><strong>Módulos</strong></a> ·
   <a href="#arquitectura-zero-knowledge-e2ee"><strong>Seguridad E2EE</strong></a> ·
@@ -46,6 +47,16 @@ Nació para llevar las finanzas reales del día a día en un solo lugar —**tra
 
 ---
 
+## Demo animada
+
+<div align="center">
+  <img src="./docs/demo.gif" alt="Demo animada de Angular Wallet Personal — Login E2EE, saldos independientes, nuevo gasto, Ko'ox, lavandería y análisis" width="300" />
+  <br />
+  <sub>Login Zero-Knowledge E2EE, 3 saldos independientes, teclado numérico, Ko'ox (90 min gratis), lavandería por montones y gráficas animadas.</sub>
+</div>
+
+---
+
 ## Vista previa
 
 > Diseñada **dark-first (Obsidian Navy + Electric Blue)** e instalable como app (**PWA**) en **Android** y **iPhone**.
@@ -56,13 +67,17 @@ Nació para llevar las finanzas reales del día a día en un solo lugar —**tra
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="./docs/screenshots/web-nuevo-gasto.png" alt="Nuevo gasto en la versión Web PWA" width="240" /><br />
-      <sub><b>Nuevo gasto (Web/PWA)</b><br />Teclado numérico, intérprete en español y tickets</sub>
+    <td align="center" width="33%">
+      <img src="./docs/screenshots/web-login.png" alt="Pantalla de login AuthGate E2EE en producción" width="220" /><br />
+      <sub><b>Login &amp; Bóveda E2EE</b><br />Auth Supabase, recuperación y modo local</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="./docs/screenshots/web-ajustes.png" alt="Ajustes, nube Supabase E2EE y respaldos APK" width="380" /><br />
-      <sub><b>Ajustes, Nube E2EE y Respaldos</b><br />Supabase Zero-Knowledge, PIN PBKDF2 e importador APK</sub>
+    <td align="center" width="33%">
+      <img src="./docs/screenshots/web-nuevo-gasto.png" alt="Nuevo gasto en la versión Web PWA" width="220" /><br />
+      <sub><b>Nuevo gasto (Web/PWA)</b><br />Teclado numérico, intérprete y tickets</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./docs/screenshots/web-ajustes.png" alt="Ajustes, nube Supabase E2EE y respaldos APK" width="280" /><br />
+      <sub><b>Ajustes, Nube E2EE y APK</b><br />Sync cifrada, PIN PBKDF2 e importador JSON</sub>
     </td>
   </tr>
 </table>
