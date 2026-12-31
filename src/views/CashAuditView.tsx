@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Minus, Plus } from 'lucide-react'
+import { Minus, Plus, RotateCcw } from 'lucide-react'
 import type { WalletController } from '../hooks/useWallet'
 import { formatMoney } from '../core/format'
 import { GlassCard, ScreenHeader } from '../components/ui'
@@ -21,6 +21,7 @@ export function CashAuditView({
   )
   const expected = data.settings.cashBalance
   const diff = +(countedTotal - expected).toFixed(2)
+  const hasCount = countedTotal > 0
 
   return (
     <div className="min-h-[100dvh] flex flex-col pb-[calc(var(--safe-bottom)+1rem)]">
@@ -28,23 +29,47 @@ export function CashAuditView({
         title="Arqueo de efectivo"
         subtitle="Conteo físico de billetes y monedas MXN"
         onBack={onBack}
+        right={
+          hasCount ? (
+            <button
+              type="button"
+              onClick={() => setCounts({})}
+              aria-label="Reiniciar conteo de arqueo"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-[#fb7185]/20 text-xs font-semibold text-[#fb7185] transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Limpiar</span>
+            </button>
+          ) : undefined
+        }
       />
 
       <div className="space-y-2 mt-3 flex-1">
         {DENOMS.map((d) => {
           const qty = counts[d] ?? 0
+          const isBill = d >= 20
           return (
             <GlassCard key={d} className="py-2.5 px-3.5 flex items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-bold text-[#f7f8ff] tabular-nums">${d}</p>
-                <p className="text-[11px] text-[#a7b1d6]">{d >= 20 ? 'Billete' : 'Moneda'}</p>
+                <p className="text-[11px] text-[#a7b1d6]">{isBill ? 'Billete' : 'Moneda'}</p>
               </div>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setCounts((c) => ({ ...c, [d]: Math.max(0, (c[d] ?? 0) - 1) }))} className="w-8 h-8 rounded-xl bg-[#192249] flex items-center justify-center text-white">
+                <button
+                  type="button"
+                  onClick={() => setCounts((c) => ({ ...c, [d]: Math.max(0, (c[d] ?? 0) - 1) }))}
+                  aria-label={`Restar ${isBill ? 'billete' : 'moneda'} de $${d}`}
+                  className="w-11 h-11 rounded-xl bg-[#192249] hover:bg-[#232f62] active:scale-95 flex items-center justify-center text-white transition shrink-0"
+                >
                   <Minus className="w-4 h-4" />
                 </button>
                 <span className="w-8 text-center text-sm font-bold text-white tabular-nums">{qty}</span>
-                <button type="button" onClick={() => setCounts((c) => ({ ...c, [d]: (c[d] ?? 0) + 1 }))} className="w-8 h-8 rounded-xl bg-[#5362ff] flex items-center justify-center text-white">
+                <button
+                  type="button"
+                  onClick={() => setCounts((c) => ({ ...c, [d]: (c[d] ?? 0) + 1 }))}
+                  aria-label={`Sumar ${isBill ? 'billete' : 'moneda'} de $${d}`}
+                  className="w-11 h-11 rounded-xl bg-[#5362ff] hover:bg-[#6270ff] active:scale-95 flex items-center justify-center text-white transition shrink-0"
+                >
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
